@@ -1,0 +1,309 @@
+libname PROJECT "/home/u63215726/bsas lab/project/data";
+*creating a library*;
+options validvarname=v7;
+
+proc import 
+		datafile="/home/u63215726/bsas lab/project/data/bsas prject data.xlsx" 
+		dbms=xlsx out=project.faculty_raw replace;
+run;
+
+data project.new;
+	format Name dept $50.;
+	 
+	set project.faculty_raw;
+	Name=UPCASE(Name);
+	Surname=UPCASE(Surname);
+
+	if Qualification="PHD" then
+		Qualification="PhD";
+
+	if Qualification="PhD" then
+		Honorifics="Dr.";
+	else if Qualification="PG" and Gender="M" then
+		Honorifics="Mr.";
+	else
+		Honorifics="Ms.";
+	Name=CATX('', Honorifics, Name , Surname);
+	Experience_in_nitte=yrdif(DOJ, TODAY(), 'AGE');
+	Age=yrdif(DOB, TODAY(), 'AGE');
+	Past_Experience=Total_Exp-Experience_in_nitte;
+	Format Past_Experience 2. Experience_in_nitte 2. Age 2.;
+	
+	if dept="BTE" then dept="Biotechnology Engineering";
+	if dept="CSE" then dept="Computer Science Engineering";
+	if dept="ECE" then dept="Electronics And Communication Engineering";
+	if dept="CVE" then dept="Civil Engineering";
+	if dept="MEC" then dept="Mechanical Engineering";
+	
+run;
+
+ods escapechar='^';
+ods pdf startpage=now;
+title1 
+	j=c"^S={preimage='/home/u63215726/bsas lab/project/data/nmamit logo.jpg'}";
+ods pdf file="/home/u63215726/bsas lab/project output/project report.pdf" 
+	style=snow startpage=yes;
+* xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx *;
+
+proc sort data=project.new out=faculty_sort;
+	by dept Cadre;
+run;
+
+title2 font=calibri "NMAM Institue Of Technology,Nitte,Karkala";
+title3 bold"Faculty Demographics";
+title4 font=calibri "Department Wise Faculty List";
+
+proc print data=faculty_sort label noobs;
+	var Staff_Id Name Cadre Qualification DOJ Dept Total_Exp;
+	label Total_Exp=Total Exp;
+	by Dept;
+run;
+
+TITLE;
+ods escapechar='^';
+ods pdf startpage=now;
+title1 
+	j=c"^S={preimage='/home/u63215726/bsas lab/project/data/nmamit logo.jpg'}";
+title5 font=calibri "A. Gender Distribution";
+ods noproctitle;
+
+Proc freq data=project.faculty_raw;
+	tables Gender / nocum;
+	label;
+run;
+
+ods noproctitle;
+TITLE;
+
+
+
+*******************************************************
+*Pie chart for number of faculty*;
+ods escapechar='^';
+ods pdf startpage=now;
+title1 
+	j=c"^S={preimage='/home/u63215726/bsas lab/project/data/nmamit logo.jpg'}";
+
+proc template;
+	define statgraph SASStudio.Pie;
+		begingraph;
+		entrytitle "Figure 1. Dept wise for number of faculty" / textattrs=(size=14);
+		layout region;
+		piechart category=dept / datalabellocation=inside datalabelattrs=(size=8);
+		endlayout;
+		endgraph;
+	end;
+run;
+
+ods graphics / reset width=7in height=5.3in imagemap;
+
+proc sgrender template=SASStudio.Pie data=PROJECT.NEW;
+run;
+
+ods graphics / reset;
+
+****************************;
+ods escapechar='^';
+ods pdf startpage=now;
+title1 
+	j=c"^S={preimage='/home/u63215726/bsas lab/project/data/nmamit logo.jpg'}";
+*clustered bar graph for cadre distrubution*;
+ods graphics / reset width=6.5in height=5.5in imagemap;
+
+proc sgplot data=PROJECT.NEW;
+	title height=14pt "Figure 2. Dept wise cadre distribution";
+	vbar Cadre / response=Total_Exp group=Dept groupdisplay=cluster stat=mean 
+		dataskin=sheen;
+	yaxis max=40;
+	keylegend / location=inside;
+run;
+
+ods graphics / reset;
+title;
+*******************************;
+ods noproctitle;
+TITLE;
+ods escapechar='^';
+ods pdf startpage=now;
+title1 
+	j=c"^S={preimage='/home/u63215726/bsas lab/project/data/nmamit logo.jpg'}";
+title6 font=calibri "Average experience of faculty department wise";
+
+proc means data=faculty_sort mean maxdec=1 nonobs;
+	var Total_Exp;
+	class dept;
+	output out=faculty_experience;
+run;
+
+title;
+****************;
+ods escapechar='^';
+ods pdf startpage=now;
+title1 
+	j=c"^S={preimage='/home/u63215726/bsas lab/project/data/nmamit logo.jpg'}";
+ods graphics / reset width=6.4in height=4.8in imagemap;
+
+proc sgplot data=PROJECT.NEW;
+	title height=14pt "Distrubtion of Journals publised -Dept wise";
+	scatter x=Dept y=Journals / markerattrs=(symbol=circlefilled color=CXc60404 
+		size=8);
+	yaxis max=200 grid;
+run;
+
+ods graphics / reset;
+title;
+************************************;
+ods escapechar='^';
+ods pdf startpage=now;
+title1 
+	j=c"^S={preimage='/home/u63215726/bsas lab/project/data/nmamit logo.jpg'}";
+ods graphics / reset width=6.4in height=4.8in imagemap;
+
+proc sgplot data=PROJECT.NEW;
+	title height=14pt "Average Age Of Faculty- Dept wise";
+	vline Dept / response=Age lineattrs=(thickness=2 color=CX0000be) stat=mean;
+	yaxis max=46 grid;
+run;
+
+ods graphics / reset;
+title;
+*************************************************************************;
+
+data project.salary;
+	set project.new;
+
+	if cadre="Professor" then
+		increment=1200;
+	else if cadre="Associate Professor" then
+		increment=1000;
+	else
+		increment=800;
+	Basic_salary_at_present=Salary_Basic+(increment*Experience_in_nitte);
+
+	if cadre="Professor" then
+		Agp=10000;
+	else if cadre="Associate Professor" then
+		Agp=9000;
+	else
+		Agp=8000;
+
+	if Qualification="PhD" then
+		Salary_with_DA=Basic_salary_at_present+Agp+ 0.4*(Basic_salary_at_present+Agp);
+
+	if Qualification="PG" then
+		Salary_with_DA=Basic_salary_at_present+Agp+ 0.4*(Basic_salary_at_present+Agp);
+
+	if cadre="Professor" then
+		special_allowances=7110;
+	else if cadre="Associate Professor" then
+		special_allowances=6360;
+	else
+		special_allowances=.;
+
+	if Qualification="PhD" then
+		monthly_salary=sum(Salary_with_DA, special_allowances);
+
+	if Qualification="PG" then
+		monthly_salary=sum(Salary_with_DA, special_allowances);
+	Annual_salary=12*monthly_salary;
+	Gross_Salary=Annual_salary - Annual_Savings;
+	Gross_Salary_A=Gross_Salary-300000;
+	Gross_Salary_B=Gross_Salary_A-600000;
+	Gross_Salary_C=0.10*Gross_Salary_B;
+	Taxable_Amount=0.05*600000+Gross_Salary_C;
+	Net_Taxable_Amount=0.03*Taxable_Amount;
+	total_Tax=sum(Taxable_Amount, Net_Taxable_Amount);
+	Total_Yearly_Salary=Gross_Salary-total_Tax;
+	Total_Monthly_Salary=Total_Yearly_Salary/12;
+	format Basic_salary_at_present 8. Salary_with_DA 8. monthly_salary 8. 
+		Annual_salary 8. Gross_Salary 8. Gross_Salary_A 8. Gross_Salary_B 8. 
+		Gross_Salary_C 8. Taxable_Amount 8. Net_Taxable_Amount 8. total_Tax 8. 
+		Total_Yearly_Salary 8. Total_Monthly_Salary 8.;
+run;
+
+ods escapechar='^';
+ods pdf startpage=now;
+title1 
+	j=c"^S={preimage='/home/u63215726/bsas lab/project/data/nmamit logo.jpg'}";
+	
+	
+
+proc sort data=project.salary out=Project.faculty_salary;
+	by Cadre;
+run;
+
+
+	*ods escapechar='^';
+	*ods pdf startpage=now;
+	*title2 j=c"^S{preimage='/home/u63215726/bsas lab/project/data/Tax-Slab.jpg'}";
+
+
+
+Title7 font=calibri "Salary Structure";
+
+proc print data=project.faculty_salary noobs;
+	var Salary_Basic increment Experience_in_nitte Basic_salary_at_present Agp 
+		Salary_with_DA special_allowances monthly_salary Annual_salary;
+	by cadre;
+run;
+
+title;
+ods escapechar='^';
+ods pdf startpage=now;
+title1 
+	j=c"^S={preimage='/home/u63215726/bsas lab/project/data/nmamit logo.jpg'}";
+title8 font=calibri "Take-Home Salary";
+
+proc print data=project.faculty_salary noobs;
+	var Annual_salary Annual_Savings Gross_Salary total_Tax Total_Yearly_Salary 
+		Total_Monthly_Salary;
+	by cadre;
+run;
+
+title;
+ods escapechar='^';
+ods pdf startpage=now;
+title1 color=blue 
+	j=c"^S={preimage='/home/u63215726/bsas lab/project/data/nmamit logo.jpg'}";
+
+proc template;
+	define statgraph SASStudio.Pie;
+		begingraph;
+		entrytitle "distribution of salary based on experience" / textattrs=(size=14);
+		layout region;
+		piechart category=Experience_in_nitte response=Total_Monthly_Salary / 
+			stat=mean datalabellocation=inside dataskin=gloss;
+		endlayout;
+		endgraph;
+	end;
+run;
+
+ods graphics / reset width=6.4in height=4.8in imagemap;
+ods escapechar='^';
+ods pdf startpage=now;
+title1 color=blue 
+	j=c"^S={preimage='/home/u63215726/bsas lab/project/data/nmamit logo.jpg'}";
+
+proc sgrender template=SASStudio.Pie data=PROJECT.FACULTY_SALARY;
+run;
+
+ods graphics / reset;
+ods escapechar='^';
+ods pdf startpage=now;
+title1 color=blue 
+	j=c"^S={preimage='/home/u63215726/bsas lab/project/data/nmamit logo.jpg'}";
+
+ods graphics / reset width=6.4in height=4.8in imagemap;
+	
+
+
+proc sgplot data=PROJECT.SALARY;
+	title height=14pt "Distribution Of Average Salary- Dept wise";
+	vbar Dept / response=Total_Monthly_Salary group=Cadre groupdisplay=cluster 
+		stat=mean dataskin=sheen;
+	yaxis grid;
+run;
+
+ods graphics / reset;
+title;
+ods pdf close;
